@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Bus Stop Connectivity Analyzer | Andhra Pradesh & Chennai Transit</title>
+  
+  <!-- Google Fonts & Font Awesome -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-logo">
+        <i class="fa-solid fa-route"></i>
+      </div>
+      <div class="brand-text">
+        <h1>Smart Bus Stop Connectivity Analyzer</h1>
+        <p>Floyd-Warshall Algorithm (O(V³)) • Andhra Pradesh & Chennai Bus Stops Network</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="mainNavTabs" style="display: none;">
+      <button class="nav-btn active" data-tab="dashboard">
+        <i class="fa-solid fa-gauge"></i> Dashboard
+      </button>
+      <button class="nav-btn" data-tab="network">
+        <i class="fa-solid fa-network-wired"></i> Network Viz
+      </button>
+      <button class="nav-btn" data-tab="finder">
+        <i class="fa-solid fa-location-arrow"></i> Route Finder
+      </button>
+      <button class="nav-btn" data-tab="matrix">
+        <i class="fa-solid fa-table-cells"></i> Matrix Heatmap
+      </button>
+      <button class="nav-btn" data-tab="analytics">
+        <i class="fa-solid fa-chart-line"></i> Analytics & Hubs
+      </button>
+      <button class="nav-btn" data-tab="whatif">
+        <i class="fa-solid fa-flask"></i> What-If Simulator
+      </button>
+      <button class="nav-btn admin-only" data-tab="crud" style="display: none;">
+        <i class="fa-solid fa-sliders"></i> Data Mgmt
+      </button>
+    </nav>
+
+    <div class="header-actions">
+      <div id="userBadge" class="status-pill" style="cursor: pointer;">
+        <i class="fa-solid fa-user-lock"></i> <span id="userBadgeText">System Locked</span>
+      </div>
+      <button class="btn btn-secondary admin-only" id="btnSeed" style="display: none;">
+        <i class="fa-solid fa-database"></i> Seed AP 100x486
+      </button>
+      <button class="btn btn-secondary admin-only" id="btnImportModal" style="display: none;">
+        <i class="fa-solid fa-file-import"></i> Import
+      </button>
+      <button class="btn btn-primary" id="btnExportCSV" style="display: none;">
+        <i class="fa-solid fa-download"></i> Export Data
+      </button>
+    </div>
+  </header>
+
+  <!-- Mandatory Security Screen Overlay when unauthenticated -->
+  <div class="modal-backdrop active" id="modalAuth" style="z-index: 9999;">
+    <div class="modal-card" style="max-width: 440px; border-color: var(--accent-blue); box-shadow: 0 0 40px rgba(59, 130, 246, 0.4);">
+      
+      <div class="modal-header" style="justify-content: center; text-align: center; margin-bottom: 1rem;">
+        <div style="text-align: center;">
+          <div style="width: 54px; height: 54px; background: linear-gradient(135deg, var(--accent-cyan), var(--accent-indigo)); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 0.5rem; box-shadow: var(--shadow-glow);">
+            <i class="fa-solid fa-shield-halved" style="color: #ffffff;"></i>
+          </div>
+          <h3 class="card-title" style="font-size: 1.25rem;">Security Authentication Required</h3>
+          <p class="text-muted" style="font-size: 0.8rem; margin-top: 0.25rem;">Log in to your profile or create a new user account.</p>
+        </div>
+      </div>
+
+      <!-- Auth Toggle Tabs: Sign In vs Create Profile -->
+      <div class="nav-tabs" style="margin-bottom: 1.25rem; grid-template-columns: 1fr 1fr; display: grid;">
+        <button class="nav-btn active" id="tabBtnLogin" style="justify-content: center;">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+        <button class="nav-btn" id="tabBtnRegister" style="justify-content: center;">
+          <i class="fa-solid fa-user-plus"></i> Create Profile
+        </button>
+      </div>
+
+      <!-- Sign In Form -->
+      <form id="formAuth">
+        <div class="form-group" style="margin-bottom: 0.85rem;">
+          <label>Username</label>
+          <input type="text" class="form-control" id="authUsername" placeholder="Enter your username" required autocomplete="username">
+        </div>
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label>Password</label>
+          <input type="password" class="form-control" id="authPassword" placeholder="Enter your password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; height: 44px; font-size: 0.95rem;">
+          <i class="fa-solid fa-lock-open"></i> Authenticate & Unlock
+        </button>
+      </form>
+
+      <!-- Create New User Profile Form -->
+      <form id="formRegister" style="display: none;">
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label>Your Full Name / Display Name</label>
+          <input type="text" class="form-control" id="regFullName" placeholder="e.g. Kodanda Reddy" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label>Choose Username</label>
+          <input type="text" class="form-control" id="regUsername" placeholder="Choose a unique username" required autocomplete="username">
+        </div>
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label>Choose Password</label>
+          <input type="password" class="form-control" id="regPassword" placeholder="Choose a secure password" required autocomplete="new-password">
+        </div>
+        <button type="submit" class="btn btn-success" style="width: 100%; height: 44px; font-size: 0.95rem;">
+          <i class="fa-solid fa-user-check"></i> Create Profile & Sign In
+        </button>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- Main Application Area (Locked until login) -->
+  <main id="mainAppContent" style="display: none;">
+
+    <!-- DASHBOARD TAB -->
+    <section id="dashboard" class="tab-content active">
+      
+      <!-- System Status Banner -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div class="card" style="padding: 1rem; margin-bottom: 0; background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9));">
+          <div style="font-size: 0.95rem; font-weight: 600; color: var(--accent-cyan); display: flex; align-items: center; gap: 0.5rem;">
+            <i class="fa-solid fa-clock"></i> ⏱️ LAST COMPUTATION: <span id="statusTimestamp" style="color: #ffffff;">Loading...</span>
+          </div>
+        </div>
+        <div class="card" style="padding: 1rem; margin-bottom: 0; background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(15, 23, 42, 0.9)); border-color: rgba(16, 185, 129, 0.3);">
+          <div style="font-size: 0.95rem; font-weight: 600; color: var(--accent-emerald); display: flex; align-items: center; gap: 0.5rem;">
+            <i class="fa-solid fa-square-check"></i> 📊 ALGORITHM STATUS: <span style="color: #ffffff;">✅ Completed</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Key Metric Cards -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-info">
+            <h3>Total Bus Stops</h3>
+            <div class="value" id="metricStops">--</div>
+            <div class="sub-text" id="metricZones">AP & Interstate</div>
+          </div>
+          <div class="metric-icon"><i class="fa-solid fa-bus"></i></div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-info">
+            <h3>Total RTC Routes</h3>
+            <div class="value" id="metricRoutes">--</div>
+            <div class="sub-text">Active Connections</div>
+          </div>
+          <div class="metric-icon"><i class="fa-solid fa-arrows-split-up-and-left"></i></div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-info">
+            <h3>Connectivity %</h3>
+            <div class="value" id="metricConnectivity">--%</div>
+            <div class="sub-text" id="metricReachable">Reachable Node Pairs</div>
+          </div>
+          <div class="metric-icon"><i class="fa-solid fa-circle-nodes"></i></div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-info">
+            <h3>Network Diameter</h3>
+            <div class="value" id="metricDiameter">-- km</div>
+            <div class="sub-text" id="metricAvgDist">Avg: -- km</div>
+          </div>
+          <div class="metric-icon"><i class="fa-solid fa-ruler-combined"></i></div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-info">
+            <h3>FW Exec Time</h3>
+            <div class="value" id="metricExecTime">-- ms</div>
+            <div class="sub-text">O(V³) Execution</div>
+          </div>
+          <div class="metric-icon"><i class="fa-solid fa-stopwatch"></i></div>
+        </div>
+      </div>
+
+      <!-- Quick Search Hero Box -->
+      <div class="dashboard-hero-box">
+        <h2 class="hero-title"><i class="fa-solid fa-magnifying-glass-location"></i> Quick Route Shortest Path Query</h2>
+        <p class="hero-subtitle">Instantly compute shortest distance and hop path between Madanapalle, Tirupati, Chennai, Vijayawada, and AP stops using Floyd-Warshall matrix lookup.</p>
+        
+        <form class="quick-search-form" id="quickSearchForm">
+          <div class="form-group">
+            <label for="quickSource">Source Bus Stop</label>
+            <select class="form-control" id="quickSource" required>
+              <option value="">Select Source Stop...</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="quickDest">Destination Bus Stop</label>
+            <select class="form-control" id="quickDest" required>
+              <option value="">Select Destination Stop...</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="quickMode">Time Mode</label>
+            <select class="form-control" id="quickMode">
+              <option value="distance">Distance (km)</option>
+              <option value="off_peak">Off-Peak (min)</option>
+              <option value="peak">Peak Traffic (min)</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="height: 42px;">
+            <i class="fa-solid fa-bolt"></i> Find Path
+          </button>
+        </form>
+
+        <div id="quickResultBox" class="path-result-box" style="display: none;"></div>
+      </div>
+
+      <!-- Split View: AP Map + Top 5 Connected Hubs -->
+      <div class="dash-split-grid">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-map-location-dot"></i> Andhra Pradesh Real Bus Stops Map</div>
+            <span class="status-pill"><span class="status-dot"></span> AP Real Coords</span>
+          </div>
+          <div class="viz-container" style="height: 380px;">
+            <div id="dashMap"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-crown" style="color: var(--accent-amber);"></i> TOP 5 MOST CONNECTED HUBS</div>
+          </div>
+          <div id="top5HubsList" style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.92rem;">
+            <div style="color: var(--text-muted);">Loading hubs statistics...</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- NETWORK VIZ TAB -->
+    <section id="network" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-network-wired"></i> Interactive Andhra Pradesh RTC Bus Network</div>
+          <div class="nav-tabs">
+            <button class="nav-btn active" id="btnShowMap"><i class="fa-solid fa-map"></i> Geographical Map</button>
+            <button class="nav-btn" id="btnShowD3"><i class="fa-solid fa-diagram-project"></i> Force Directed Graph</button>
+          </div>
+        </div>
+
+        <div class="viz-container" style="height: 600px;">
+          <div id="leafletMap"></div>
+          <div id="d3Graph" style="display: none;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROUTE FINDER TAB -->
+    <section id="finder" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-route"></i> Advanced Multi-Stop Route Planner</div>
+        </div>
+
+        <form id="finderForm">
+          <div style="display: grid; grid-template-columns: 1fr 1fr 180px; gap: 1rem; margin-bottom: 1rem;">
+            <div class="form-group">
+              <label>Origin Stop</label>
+              <select class="form-control" id="finderSource" required></select>
+            </div>
+            <div class="form-group">
+              <label>Destination Stop</label>
+              <select class="form-control" id="finderDest" required></select>
+            </div>
+            <div class="form-group">
+              <label>Time Mode</label>
+              <select class="form-control" id="finderTimeMode">
+                <option value="distance">Distance (km)</option>
+                <option value="off_peak">Off-Peak Time (min)</option>
+                <option value="peak">Peak Traffic Time (min)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label><i class="fa-solid fa-location-pin"></i> Optional Intermediate Waypoints</label>
+            <div id="intermediateContainer" class="intermediate-list"></div>
+            <button type="button" class="btn btn-secondary" id="btnAddIntermediate" style="margin-top: 0.5rem; width: max-content;">
+              <i class="fa-solid fa-plus"></i> Add Waypoint
+            </button>
+          </div>
+
+          <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-calculator"></i> Calculate Optimal Route
+          </button>
+        </form>
+
+        <div id="finderResultBox" class="path-result-box" style="display: none;"></div>
+      </div>
+    </section>
+
+    <!-- MATRIX HEATMAP TAB -->
+    <section id="matrix" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-table-cells"></i> 100×100 Distance Matrix Heatmap</div>
+          <button class="btn btn-secondary" id="btnExportMatrixCSV"><i class="fa-solid fa-file-excel"></i> Export Matrix CSV</button>
+        </div>
+
+        <div class="matrix-toolbar">
+          <input type="text" id="matrixSearch" class="form-control matrix-search" placeholder="Search Madanapalle, Tirupati, Chennai, Vizag...">
+          
+          <div class="matrix-legend">
+            <div class="legend-item"><div class="legend-color cell-short"></div> &lt; 15 km</div>
+            <div class="legend-item"><div class="legend-color cell-med"></div> 15-50 km</div>
+            <div class="legend-item"><div class="legend-color cell-long"></div> 50-150 km</div>
+            <div class="legend-item"><div class="legend-color cell-vlong"></div> &gt; 150 km</div>
+            <div class="legend-item"><div class="legend-color cell-inf"></div> Unreachable</div>
+          </div>
+        </div>
+
+        <div class="matrix-wrapper" id="matrixContainer">
+          <div style="padding: 2rem; text-align: center; color: var(--text-muted);">Loading Floyd-Warshall distance matrix...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANALYTICS & HUBS TAB -->
+    <section id="analytics" class="tab-content">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-chart-pie"></i> Degree Centrality Top Hubs</div>
+          </div>
+          <div style="height: 280px;">
+            <canvas id="chartHubs"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-chart-column"></i> Reachability Distribution</div>
+          </div>
+          <div style="height: 280px;">
+            <canvas id="chartDist"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-crown"></i> Top Hub Bus Stops (Degree)</div>
+          </div>
+          <div class="data-table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Stop ID</th>
+                  <th>Name</th>
+                  <th>Zone</th>
+                  <th>In-Degree</th>
+                  <th>Out-Degree</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody id="tableHubsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-arrows-left-right-to-line"></i> Network Path Extremes</div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div>
+              <h4 style="font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--accent-emerald);">Top 3 Shortest Paths</h4>
+              <div id="listShortestPaths" style="font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.3rem;"></div>
+            </div>
+            <div>
+              <h4 style="font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--accent-rose);">Top 3 Longest Paths (AP Network Diameter)</h4>
+              <div id="listLongestPaths" style="font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.3rem;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHAT-IF SIMULATOR TAB -->
+    <section id="whatif" class="tab-content">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><i class="fa-solid fa-flask-vial"></i> What-If Network Disruption & Express Highway Simulator</div>
+        </div>
+        <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1.25rem;">
+          Simulate closing stops/routes or constructing new express highway corridors (e.g. Madanapalle ➔ Chennai Express Way) to evaluate global reachability and diameter.
+        </p>
+
+        <form id="whatifForm" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+          <div class="form-group">
+            <label>Disable Bus Stop</label>
+            <select class="form-control" id="whatifDisableStop">
+              <option value="">Select Stop to Disable...</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Simulate Express Route Source</label>
+            <select class="form-control" id="whatifAddSrc"></select>
+          </div>
+
+          <div class="form-group">
+            <label>Simulate Express Route Target</label>
+            <select class="form-control" id="whatifAddTgt"></select>
+          </div>
+
+          <div class="form-group">
+            <label>Express Route Distance (km)</label>
+            <input type="number" step="1.0" class="form-control" id="whatifAddDist" value="120.0">
+          </div>
+
+          <div style="grid-column: span 2; display: flex; align-items: end;">
+            <button type="submit" class="btn btn-primary" style="height: 42px;">
+              <i class="fa-solid fa-play"></i> Run Simulation
+            </button>
+          </div>
+        </form>
+
+        <div id="whatifResultBox" class="path-result-box" style="display: none;"></div>
+      </div>
+    </section>
+
+    <!-- DATA MGMT (CRUD) TAB (Admin Only) -->
+    <section id="crud" class="tab-content">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-bus"></i> Bus Stops Management</div>
+            <button class="btn btn-primary btn-sm" id="btnAddStopModal"><i class="fa-solid fa-plus"></i> Add Stop</button>
+          </div>
+          <div class="data-table-wrapper" style="max-height: 480px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Lat / Lng</th>
+                  <th>Zone</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="tableStopsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-route"></i> Direct Routes Management</div>
+            <button class="btn btn-primary btn-sm" id="btnAddRouteModal"><i class="fa-solid fa-plus"></i> Add Route</button>
+          </div>
+          <div class="data-table-wrapper" style="max-height: 480px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Src</th>
+                  <th>Tgt</th>
+                  <th>Dist (km)</th>
+                  <th>Off-Peak (m)</th>
+                  <th>Peak (m)</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="tableRoutesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODALS -->
+
+  <!-- Add Stop Modal -->
+  <div class="modal-backdrop" id="modalAddStop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="card-title"><i class="fa-solid fa-bus"></i> Add AP Bus Stop</h3>
+        <button class="close-btn">&times;</button>
+      </div>
+      <form id="formAddStop">
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label>Stop ID (e.g. BS101)</label>
+          <input type="text" class="form-control" id="newStopId" required>
+        </div>
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label>Stop Name</label>
+          <input type="text" class="form-control" id="newStopName" required>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+          <div class="form-group">
+            <label>Latitude</label>
+            <input type="number" step="0.00001" class="form-control" id="newStopLat" value="13.5504" required>
+          </div>
+          <div class="form-group">
+            <label>Longitude</label>
+            <input type="number" step="0.00001" class="form-control" id="newStopLng" value="78.5027" required>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label>Region / Zone</label>
+          <select class="form-control" id="newStopZone">
+            <option value="Madanapalle & Chittoor">Madanapalle & Chittoor</option>
+            <option value="Tirupati Region">Tirupati Region</option>
+            <option value="Chennai Interstate">Chennai Interstate</option>
+            <option value="Kadapa & Rayalaseema">Kadapa & Rayalaseema</option>
+            <option value="Anantapur & Kurnool">Anantapur & Kurnool</option>
+            <option value="Nellore & Coastal AP">Nellore & Coastal AP</option>
+            <option value="Guntur & Ongole">Guntur & Ongole</option>
+            <option value="Vijayawada Region">Vijayawada Region</option>
+            <option value="Godavari Region">Godavari Region</option>
+            <option value="Visakhapatnam Region">Visakhapatnam Region</option>
+            <option value="North Coastal AP">North Coastal AP</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Save Stop</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Route Modal -->
+  <div class="modal-backdrop" id="modalAddRoute">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="card-title"><i class="fa-solid fa-route"></i> Add Direct Route</h3>
+        <button class="close-btn">&times;</button>
+      </div>
+      <form id="formAddRoute">
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label>Source Stop</label>
+          <select class="form-control" id="newRouteSrc" required></select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label>Target Stop</label>
+          <select class="form-control" id="newRouteTgt" required></select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0.75rem;">
+          <label>Distance (km)</label>
+          <input type="number" step="0.1" class="form-control" id="newRouteDist" value="25.0" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Save Route</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Import Modal -->
+  <div class="modal-backdrop" id="modalImport">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="card-title"><i class="fa-solid fa-file-import"></i> Bulk Data Import</h3>
+        <button class="close-btn">&times;</button>
+      </div>
+      <form id="formImport">
+        <p class="text-muted" style="font-size: 0.85rem; margin-bottom: 1rem;">
+          Upload a JSON or CSV file containing AP bus stops and route definitions.
+        </p>
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label>Choose File (.csv or .json)</label>
+          <input type="file" id="importFile" accept=".csv, .json" class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Upload & Import</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <script src="js/visualizations.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
